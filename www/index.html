@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Global Quizora — 100K Trivia Arena</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">GQ</span>
+        <div>
+          <h1>GLOBAL QUIZORA</h1>
+          <p id="user-rank-label">Rank: Novice Explorer</p>
+        </div>
+      </div>
+      <div class="header-stats">
+        <div class="stat-pill coins-pill" title="Coins">
+          <span>🪙</span>
+          <span id="coin-count">250</span>
+        </div>
+        <button id="sound-toggle-btn" class="icon-btn" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- HOME SCREEN -->
+    <main id="screen-home" class="screen active">
+      <!-- Mastery Progress Card -->
+      <section class="hero-card">
+        <div class="hero-top">
+          <div>
+            <span class="eyebrow">100K KNOWLEDGE VAULT</span>
+            <h2><span id="total-solved-count">0</span> / 100,000</h2>
+            <p class="subtext">Unique Questions Mastered</p>
+          </div>
+          <div class="xp-circle">
+            <span id="xp-total">0</span>
+            <small>XP</small>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="global-progress-fill" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <div class="vault-status-row">
+          <span id="ad-status-badge" class="ad-pill">AdMob: Initializing...</span>
+          <span class="vault-pill">100,000 Qs Ready</span>
+        </div>
+      </section>
+
+      <!-- Special Arena Modes -->
+      <section class="section-block">
+        <h3 class="section-title">ARENA MODES</h3>
+        <div class="modes-grid">
+          <button class="mode-card mode-mega" onclick="App.startSpecialMode('mega')">
+            <div class="mode-icon">🌌</div>
+            <div class="mode-info">
+              <h4>100K Mega Mix</h4>
+              <p>All 10 domains shuffled</p>
+            </div>
+          </button>
+          <button class="mode-card mode-blitz" onclick="App.startSpecialMode('blitz')">
+            <div class="mode-icon">⚡</div>
+            <div class="mode-info">
+              <h4>60s Speed Blitz</h4>
+              <p>Beat the clock for 2x XP</p>
+            </div>
+          </button>
+          <button class="mode-card mode-survival" onclick="App.startSpecialMode('survival')">
+            <div class="mode-icon">🔥</div>
+            <div class="mode-info">
+              <h4>Sudden Death</h4>
+              <p>1 mistake ends the run</p>
+            </div>
+          </button>
+          <button class="mode-card mode-reward" onclick="App.watchAdForCoins()">
+            <div class="mode-icon">🎬</div>
+            <div class="mode-info">
+              <h4>Free +150 Coins</h4>
+              <p>Watch Reward Test Ad</p>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- 10 Categories Grid -->
+      <section class="section-block">
+        <div class="section-header-row">
+          <h3 class="section-title">10 KNOWLEDGE DOMAINS</h3>
+          <span class="badge-pill">10,000 Qs Each</span>
+        </div>
+        <div id="categories-grid" class="categories-grid"></div>
+      </section>
+    </main>
+
+    <!-- LOADING OVERLAY -->
+    <div id="loading-overlay" class="overlay hidden">
+      <div class="loader-box">
+        <div class="spinner"></div>
+        <h3 id="loading-title">Loading Vault...</h3>
+        <p id="loading-subtitle">Indexing 10,000 verified questions</p>
+      </div>
+    </div>
+
+    <!-- QUIZ ARENA SCREEN -->
+    <main id="screen-quiz" class="screen">
+      <div class="quiz-top-nav">
+        <button class="back-btn" onclick="App.confirmQuit()">✕ Quit</button>
+        <div class="quiz-meta">
+          <span id="quiz-category-badge" class="cat-tag">General Knowledge</span>
+          <span id="quiz-counter" class="q-counter">Q 1 / 10</span>
+        </div>
+        <div id="streak-badge" class="streak-tag">🔥 0</div>
+      </div>
+
+      <!-- Timer Bar -->
+      <div class="timer-wrapper">
+        <div id="timer-bar" class="timer-bar"></div>
+      </div>
+      <div class="timer-label-row">
+        <span id="timer-text">20s</span>
+        <span id="question-source-tag" class="src-tag">Global Quizora Vault</span>
+      </div>
+
+      <!-- Question Card -->
+      <div class="question-card">
+        <p id="question-text">Loading question...</p>
+      </div>
+
+      <!-- 4 Options -->
+      <div id="options-container" class="options-list"></div>
+
+      <!-- Lifelines Bar -->
+      <div class="lifelines-bar">
+        <button id="lifeline-5050" class="lifeline-btn" onclick="App.useFiftyFifty()">
+          <span class="ll-icon">✂️</span>
+          <span class="ll-name">50 / 50</span>
+          <span class="ll-cost">50 🪙</span>
+        </button>
+        <button id="lifeline-time" class="lifeline-btn" onclick="App.useExtraTime()">
+          <span class="ll-icon">⏳</span>
+          <span class="ll-name">+15 Sec</span>
+          <span class="ll-cost">40 🪙</span>
+        </button>
+        <button id="lifeline-skip" class="lifeline-btn" onclick="App.useSkip()">
+          <span class="ll-icon">⏭️</span>
+          <span class="ll-name">Skip Q</span>
+          <span class="ll-cost">60 🪙</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- RESULT SCREEN -->
+    <main id="screen-result" class="screen">
+      <div class="result-card">
+        <div id="result-trophy" class="trophy-icon">🏆</div>
+        <h2 id="result-title">Round Complete!</h2>
+        <p id="result-subtitle" class="subtext">Global Quizora Arena</p>
+
+        <div class="result-stats-grid">
+          <div class="res-box">
+            <span id="res-score" class="res-val">8/10</span>
+            <span class="res-lbl">Score</span>
+          </div>
+          <div class="res-box">
+            <span id="res-accuracy" class="res-val">80%</span>
+            <span class="res-lbl">Accuracy</span>
+          </div>
+          <div class="res-box">
+            <span id="res-xp" class="res-val">+160</span>
+            <span class="res-lbl">XP Earned</span>
+          </div>
+          <div class="res-box">
+            <span id="res-coins" class="res-val">+50</span>
+            <span class="res-lbl">Coins</span>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button id="btn-double-reward" class="btn-gold" onclick="App.doubleSessionReward()">
+            🎬 Watch Ad to 2x Coins
+          </button>
+          <button class="btn-primary" onclick="App.playAgain()">
+            Play Next Round
+          </button>
+          <button class="btn-secondary" onclick="App.goHome()">
+            Back to All Categories
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast-msg" class="toast hidden"></div>
+
+    <!-- Bottom Native AdMob Banner Safe Spacer -->
+    <div id="ad-banner-placeholder" class="ad-banner-slot">
+      <span>Global Quizora • AdMob Test Banner Area</span>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+                                 </html>
+                                 
