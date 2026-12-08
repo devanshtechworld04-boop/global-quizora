@@ -1,6 +1,6 @@
 {
-  "appId": "com.devanshtechworld.globalquizora",
-  "appName": "Global Quizora",
+  "appId": "com.devanshtechworld.globalquizearn",
+  "appName": "Global Quiz & Earn",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
