@@ -1,7 +1,7 @@
 {
-  "name": "global-quizora",
+  "name": "global-quiz-and-earn",
   "version": "1.0.0",
-  "description": "Global Quizora - 100K Knowledge Arena",
+  "description": "Global Quiz & Earn - 100K Trivia & Mystery Box Arena",
   "scripts": {
     "sync": "npx cap sync android"
   },
