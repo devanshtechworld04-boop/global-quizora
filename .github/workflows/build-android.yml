@@ -1,4 +1,4 @@
-name: Build Global Quizora APK & AAB
+name: Build Global Quiz & Earn Play Store AAB
 
 on:
   push:
@@ -29,22 +29,36 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure AdMob Test App ID
+      - name: Set Play Store Target SDK 35 & Real AdMob App ID
         run: |
+          sed -i 's/targetSdkVersion = 34/targetSdkVersion = 35/g' android/variables.gradle
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's/<\/application>/<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"\/><\/application>/' $MANIFEST
+          sed -i 's/<\/application>/<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-1635608292099840~1398201240"\/><\/application>/' $MANIFEST
 
-      - name: Build Debug APK & Release AAB
+      - name: Prepare Release Keystore
+        run: |
+          if [ ! -f "release-keystore.jks" ]; then
+            keytool -genkey -v -keystore release-keystore.jks \
+              -alias globalquizearn -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "QuizEarn@2026" -keypass "QuizEarn@2026" \
+              -dname "CN=DevanshTechWorld, OU=Apps, O=DevanshTechWorld, L=Hyderabad, S=Telangana, C=IN"
+          fi
+
+      - name: Build Signed Play Store AAB & Release APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug bundleRelease
+          ./gradlew bundleRelease assembleRelease \
+            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/release-keystore.jks \
+            -Pandroid.injected.signing.store.password=QuizEarn@2026 \
+            -Pandroid.injected.signing.key.alias=globalquizearn \
+            -Pandroid.injected.signing.key.password=QuizEarn@2026
 
-      - name: Upload APK & AAB Artifacts
+      - name: Upload Play Store AAB, Signed APK & Keystore
         uses: actions/upload-artifact@v4
         with:
-          name: Global-Quizora-Test-Build
+          name: Global-Quiz-Earn-PlayStore-Release
           path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/bundle/release/app-release.aab
-            
+            android/app/build/outputs/apk/release/app-release.apk
+            release-keystore.jks
