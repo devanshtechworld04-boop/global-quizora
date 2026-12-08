@@ -3,26 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Global Quiz & Earn — 100K Trivia Arena</title>
+  <title>Global Quiz & Earn</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- STRICT INTERNET LOCK OVERLAY -->
   <div id="offline-lock-overlay" class="overlay hidden">
     <div class="modal-card">
       <div class="modal-icon">📡</div>
       <h2>Internet Required</h2>
-      <p>Please turn ON Mobile Data or Wi-Fi to load ads and play Global Quiz &amp; Earn.</p>
+      <p>Turn ON Mobile Data or Wi-Fi to load ads and play Global Quiz &amp; Earn.</p>
       <button class="btn-primary" onclick="App.checkConnectionManual()">🔄 Retry Connection</button>
     </div>
   </div>
 
-  <!-- WATCH AD TO UNLOCK / REVIVE MODAL -->
   <div id="unlock-modal" class="overlay hidden">
     <div class="modal-card">
       <div id="unlock-modal-icon" class="modal-icon">🔒</div>
-      <h2 id="unlock-modal-title">Locked Knowledge Vault</h2>
-      <p id="unlock-modal-desc">Watch 1 short video ad to unlock 10 verified questions.</p>
+      <h2 id="unlock-modal-title">Locked Vault</h2>
+      <p id="unlock-modal-desc">Watch 1 short video ad to unlock questions.</p>
       <div class="modal-actions">
         <button id="btn-confirm-unlock" class="btn-gold">🎬 Watch Ad to Unlock</button>
         <button id="btn-cancel-unlock" class="btn-secondary" onclick="App.closeUnlockModal()">Cancel</button>
@@ -30,13 +28,12 @@
     </div>
   </div>
 
-  <!-- MYSTERY BOX SECRET REVEAL MODAL -->
   <div id="box-reveal-modal" class="overlay hidden">
     <div class="modal-card box-reveal-card">
       <div class="sparkle-tag">MYSTERY SURPRISE UNLOCKED!</div>
       <div id="box-reward-icon" class="modal-icon bounce-anim">🎁</div>
-      <h2 id="box-reward-title">You Found a Secret Reward!</h2>
-      <p id="box-reward-desc">Reward added to your account.</p>
+      <h2 id="box-reward-title">Secret Reward!</h2>
+      <p id="box-reward-desc">Added to your account.</p>
       <div class="modal-actions">
         <button id="btn-box-primary-action" class="btn-gold">Awesome!</button>
         <button id="btn-box-secondary-action" class="btn-secondary hidden">Close</button>
@@ -44,12 +41,11 @@
     </div>
   </div>
 
-  <!-- EDIT PLAYER NAME MODAL -->
   <div id="name-modal" class="overlay hidden">
     <div class="modal-card">
       <div class="modal-icon">👤</div>
       <h2>Your Leaderboard Name</h2>
-      <p>Enter your name to display your live Coins &amp; Rank on Top Earners.</p>
+      <p>Enter your name to show your live Coins &amp; Rank.</p>
       <input id="player-name-input" type="text" maxlength="18" class="text-input" placeholder="Enter your name..." />
       <div class="modal-actions">
         <button class="btn-primary" onclick="App.savePlayerName()">Save Name</button>
@@ -59,7 +55,6 @@
   </div>
 
   <div id="app">
-    <!-- Top Header Bar -->
     <header class="top-bar">
       <div class="brand">
         <span class="brand-badge">GQ</span>
@@ -69,17 +64,15 @@
         </div>
       </div>
       <div class="header-stats">
-        <div class="stat-pill coins-pill" onclick="App.watchAdForCoins()" title="Watch Ad for +10 Coins">
-          <span>🪙</span>
-          <span id="coin-count">15</span>
-          <span class="plus-tag">+</span>
+        <div class="stat-pill coins-pill" onclick="App.watchAdForCoins()">
+          <span>🪙</span><span id="coin-count">15</span><span class="plus-tag">+</span>
         </div>
-        <button class="icon-btn" onclick="App.shareAppOnly()" aria-label="Share App">📤</button>
-        <button id="sound-toggle-btn" class="icon-btn" aria-label="Toggle Sound">🔊</button>
+        <button class="icon-btn" onclick="App.shareAppOnly()">📤</button>
+        <button id="sound-toggle-btn" class="icon-btn">🔊</button>
       </div>
     </header>
 
-    <!-- TAB 1: HOME / ARENA -->
+    <!-- TAB 1: HOME -->
     <main id="screen-home" class="screen active">
       <section class="hero-card">
         <div class="hero-top">
@@ -88,69 +81,42 @@
             <h2><span id="total-solved-count">0</span> / 100,000</h2>
             <p class="subtext">First 5 Qs Free per Domain • Watch Ads for More</p>
           </div>
-          <div class="xp-circle">
-            <span id="xp-total">0</span>
-            <small>XP</small>
-          </div>
+          <div class="xp-circle"><span id="xp-total">0</span><small>XP</small></div>
         </div>
-        <div class="progress-track">
-          <div id="global-progress-fill" class="progress-fill" style="width: 0%"></div>
-        </div>
+        <div class="progress-track"><div id="global-progress-fill" class="progress-fill" style="width:0%"></div></div>
         <div class="vault-status-row">
           <span id="ad-status-badge" class="ad-pill">AdMob: Ready ✓</span>
           <button class="share-inline-btn" onclick="App.watchAdForCoins()">🎬 Watch Ad (+10 🪙)</button>
         </div>
       </section>
 
-      <!-- Mystery Box Banner (No Spoilers!) -->
       <section class="mystery-banner-card" onclick="App.switchTab('box')">
         <div class="mb-left">
           <span class="mb-badge">50 🪙 SECRET VAULT</span>
           <h3>Sealed Mystery Box</h3>
           <p>Open with 50 Coins to reveal a hidden surprise inside!</p>
         </div>
-        <div class="mb-right">
-          <span class="mb-gift">🎁</span>
-          <span class="mb-cta">OPEN →</span>
-        </div>
+        <div class="mb-right"><span class="mb-gift">🎁</span><span class="mb-cta">OPEN →</span></div>
       </section>
 
-      <!-- Arena Modes (Ad Locked) -->
       <section class="section-block">
         <h3 class="section-title">ARENA MODES (WATCH AD TO PLAY)</h3>
         <div class="modes-grid">
           <button class="mode-card mode-mega" onclick="App.promptUnlockMode('mega')">
-            <div class="mode-icon">🌌</div>
-            <div class="mode-info">
-              <h4>100K Mega Mix</h4>
-              <p>🔒 Watch Ad to Play</p>
-            </div>
+            <div class="mode-icon">🌌</div><div class="mode-info"><h4>100K Mega Mix</h4><p>🔒 Watch Ad to Play</p></div>
           </button>
           <button class="mode-card mode-blitz" onclick="App.promptUnlockMode('blitz')">
-            <div class="mode-icon">⚡</div>
-            <div class="mode-info">
-              <h4>60s Speed Blitz</h4>
-              <p>🔒 Watch Ad to Play</p>
-            </div>
+            <div class="mode-icon">⚡</div><div class="mode-info"><h4>60s Speed Blitz</h4><p>🔒 Watch Ad to Play</p></div>
           </button>
           <button class="mode-card mode-survival" onclick="App.promptUnlockMode('survival')">
-            <div class="mode-icon">🔥</div>
-            <div class="mode-info">
-              <h4>Sudden Death</h4>
-              <p>🔒 Watch Ad to Play</p>
-            </div>
+            <div class="mode-icon">🔥</div><div class="mode-info"><h4>Sudden Death</h4><p>🔒 Watch Ad to Play</p></div>
           </button>
           <button class="mode-card mode-reward" onclick="App.watchAdForCoins()">
-            <div class="mode-icon">🎬</div>
-            <div class="mode-info">
-              <h4>Earn +10 Coins</h4>
-              <p>Watch Short Video Ad</p>
-            </div>
+            <div class="mode-icon">🎬</div><div class="mode-info"><h4>Earn +10 Coins</h4><p>Watch Short Video Ad</p></div>
           </button>
         </div>
       </section>
 
-      <!-- 10 Categories Grid (First 5 Qs Free, then Ad Locked) -->
       <section class="section-block">
         <div class="section-header-row">
           <h3 class="section-title">10 KNOWLEDGE DOMAINS</h3>
@@ -160,79 +126,48 @@
       </section>
     </main>
 
-    <!-- TAB 2: SECRET MYSTERY BOX & VERIFIED REFERRAL -->
+    <!-- TAB 2: MYSTERY BOX -->
     <main id="screen-box" class="screen">
       <section class="mystery-vault-hero">
         <div class="vault-glow-icon">🎁</div>
         <span class="eyebrow">SEALED SURPRISE VAULT</span>
         <h2>50 Coins Per Mystery Box</h2>
-        <p class="subtext">What's inside is a complete secret until you unlock the box! Tap below to test your luck.</p>
-
-        <div class="secret-crate-card">
-          <span class="secret-qmark">? ? ?</span>
-          <small>Contents Hidden Until Opened</small>
-        </div>
-
+        <p class="subtext">Contents remain a complete secret until you open the box!</p>
+        <div class="secret-crate-card"><span class="secret-qmark">? ? ?</span><small>Hidden Surprise Inside</small></div>
         <div class="vault-btn-stack">
-          <button class="btn-gold" onclick="App.openCoinMysteryBox()">
-            🎁 Open Mystery Box (50 🪙)
-          </button>
-          <button class="btn-primary" onclick="App.watchAdForCoins()">
-            🎬 Watch Ad to Earn +10 🪙
-          </button>
+          <button class="btn-gold" onclick="App.openCoinMysteryBox()">🎁 Open Mystery Box (50 🪙)</button>
+          <button class="btn-primary" onclick="App.watchAdForCoins()">🎬 Watch Ad to Earn +10 🪙</button>
         </div>
       </section>
 
-      <!-- Active Inventory -->
       <section class="section-block">
         <h3 class="section-title">YOUR UNLOCKED INVENTORY</h3>
         <div class="inventory-card">
-          <div class="inv-row">
-            <span>✂️ Free 50/50 Passes</span>
-            <strong id="inv-5050">0</strong>
-          </div>
-          <div class="inv-row">
-            <span>⏳ Free +15s Passes</span>
-            <strong id="inv-time">0</strong>
-          </div>
-          <div class="inv-row">
-            <span>⏭️ Free Skip Passes</span>
-            <strong id="inv-skip">0</strong>
-          </div>
-          <div class="inv-row">
-            <span>🔥 2x XP Boost Rounds</span>
-            <strong id="inv-2xxp">0</strong>
-          </div>
-          <div class="inv-row">
-            <span>👑 Active VIP Title</span>
-            <strong id="inv-title">None</strong>
-          </div>
+          <div class="inv-row"><span>✂️ Free 50/50 Passes</span><strong id="inv-5050">0</strong></div>
+          <div class="inv-row"><span>⏳ Free +15s Passes</span><strong id="inv-time">0</strong></div>
+          <div class="inv-row"><span>⏭️ Free Skip Passes</span><strong id="inv-skip">0</strong></div>
+          <div class="inv-row"><span>🔥 2x XP Boost Rounds</span><strong id="inv-2xxp">0</strong></div>
+          <div class="inv-row"><span>👑 Active VIP Title</span><strong id="inv-title">None</strong></div>
         </div>
       </section>
 
-      <!-- Daily Bonus & Verified Install Referral -->
       <section class="section-block">
         <h3 class="section-title">DAILY BONUS &amp; VERIFIED INVITE</h3>
         <div class="daily-card">
-          <div>
-            <h4>📅 Daily Check-In</h4>
-            <p class="subtext">Claim +10 Coins once per day</p>
-          </div>
+          <div><h4>📅 Daily Check-In</h4><p class="subtext">Claim +10 Coins once per day</p></div>
           <button id="btn-daily-claim" class="btn-claim" onclick="App.claimDailyBonus()">Claim +10 🪙</button>
         </div>
-
         <div class="refer-card">
-          <h4>🤝 Invite Friends (Download &amp; Play Required)</h4>
-          <p class="subtext">Share your code. Reward unlocks only after a new user downloads the app, plays 5 questions &amp; verifies your code!</p>
+          <h4>🤝 Invite Friends (Install &amp; Play Required)</h4>
+          <p class="subtext">Reward unlocks only after friend downloads app, plays 5 Qs &amp; verifies code.</p>
           <div class="ref-code-row">
             <span id="user-ref-code" class="ref-code-box">GQ84920X</span>
             <button class="btn-share-sm" onclick="App.shareAppOnly()">📤 Share App</button>
           </div>
-
           <div class="redeem-ref-box">
-            <p class="subtext" style="margin-bottom:8px;">Installed via a friend? Play 5 Qs &amp; enter their code for <strong>+20 Coins</strong>:</p>
+            <p class="subtext" style="margin-bottom:8px;">Play 5 Qs &amp; enter friend's code for <strong>+20 Coins</strong>:</p>
             <div class="ref-input-row">
-              <input id="friend-code-input" type="text" maxlength="10" class="text-input-sm" placeholder="Friend's Code (e.g. GQ...)" />
+              <input id="friend-code-input" type="text" maxlength="10" class="text-input-sm" placeholder="Friend's Code (GQ...)" />
               <button id="btn-verify-ref" class="btn-claim" onclick="App.verifyFriendReferral()">Verify</button>
             </div>
           </div>
@@ -240,73 +175,36 @@
       </section>
     </main>
 
-    <!-- TAB 3: TOP EARNERS LEADERBOARD -->
+    <!-- TAB 3: LEADERBOARD -->
     <main id="screen-ranks" class="screen">
       <section class="hero-card rank-hero">
         <span class="eyebrow">GLOBAL LIVE STANDINGS</span>
         <h2>🏆 Top Coin Earners</h2>
-        <p class="subtext">Real-time ranking based on Coins earned by players</p>
+        <p class="subtext">Live ranking based on Coins earned by players</p>
         <div class="my-rank-banner">
-          <div>
-            <span id="my-player-name-display" style="font-weight:800;">You</span>
-            <button class="edit-name-btn" onclick="App.openNameModal()">✏️ Edit</button>
-          </div>
+          <div><span id="my-player-name-display" style="font-weight:800;">You</span><button class="edit-name-btn" onclick="App.openNameModal()">✏️ Edit</button></div>
           <strong id="my-leaderboard-rank">#10 • 15 🪙</strong>
         </div>
       </section>
-
-      <section class="section-block">
-        <div id="leaderboard-list" class="leaderboard-list"></div>
-      </section>
+      <section class="section-block"><div id="leaderboard-list" class="leaderboard-list"></div></section>
     </main>
 
-    <!-- QUIZ ARENA SCREEN -->
+    <!-- QUIZ SCREEN -->
     <main id="screen-quiz" class="screen">
       <div class="quiz-top-nav">
         <button class="back-btn" onclick="App.confirmQuit()">✕ Quit</button>
-        <div class="quiz-meta">
-          <span id="quiz-category-badge" class="cat-tag">General Knowledge</span>
-          <span id="quiz-counter" class="q-counter">Q 1 / 5</span>
-        </div>
+        <div class="quiz-meta"><span id="quiz-category-badge" class="cat-tag">Quiz</span><span id="quiz-counter" class="q-counter">Q 1 / 5</span></div>
         <div id="streak-badge" class="streak-tag">🔥 0</div>
       </div>
-
-      <div class="timer-wrapper">
-        <div id="timer-bar" class="timer-bar"></div>
-      </div>
-      <div class="timer-label-row">
-        <span id="timer-text">20s</span>
-        <span id="question-source-tag" class="src-tag">Global Quiz &amp; Earn</span>
-      </div>
-
-      <div class="question-card">
-        <p id="question-text">Loading question...</p>
-      </div>
-
+      <div class="timer-wrapper"><div id="timer-bar" class="timer-bar"></div></div>
+      <div class="timer-label-row"><span id="timer-text">20s</span><span id="question-source-tag" class="src-tag">Global Quiz &amp; Earn</span></div>
+      <div class="question-card"><p id="question-text">Loading...</p></div>
       <div id="options-container" class="options-list"></div>
-
-      <!-- Lifelines Bar -->
       <div class="lifelines-bar">
-        <button id="lifeline-5050" class="lifeline-btn" onclick="App.useFiftyFifty()">
-          <span class="ll-icon">✂️</span>
-          <span class="ll-name">50 / 50</span>
-          <span id="ll-cost-5050" class="ll-cost">10 🪙</span>
-        </button>
-        <button id="lifeline-time" class="lifeline-btn" onclick="App.useExtraTime()">
-          <span class="ll-icon">⏳</span>
-          <span class="ll-name">+15 Sec</span>
-          <span id="ll-cost-time" class="ll-cost">8 🪙</span>
-        </button>
-        <button id="lifeline-skip" class="lifeline-btn" onclick="App.useSkip()">
-          <span class="ll-icon">⏭️</span>
-          <span class="ll-name">Skip Q</span>
-          <span id="ll-cost-skip" class="ll-cost">12 🪙</span>
-        </button>
-        <button id="lifeline-earn-coins" class="lifeline-btn lifeline-ad" onclick="App.watchAdForCoins()">
-          <span class="ll-icon">🎬</span>
-          <span class="ll-name">+10 🪙</span>
-          <span class="ll-cost">Watch Ad</span>
-        </button>
+        <button id="lifeline-5050" class="lifeline-btn" onclick="App.useFiftyFifty()"><span class="ll-icon">✂️</span><span class="ll-name">50 / 50</span><span id="ll-cost-5050" class="ll-cost">10 🪙</span></button>
+        <button id="lifeline-time" class="lifeline-btn" onclick="App.useExtraTime()"><span class="ll-icon">⏳</span><span class="ll-name">+15 Sec</span><span id="ll-cost-time" class="ll-cost">8 🪙</span></button>
+        <button id="lifeline-skip" class="lifeline-btn" onclick="App.useSkip()"><span class="ll-icon">⏭️</span><span class="ll-name">Skip Q</span><span id="ll-cost-skip" class="ll-cost">12 🪙</span></button>
+        <button id="lifeline-earn-coins" class="lifeline-btn lifeline-ad" onclick="App.watchAdForCoins()"><span class="ll-icon">🎬</span><span class="ll-name">+10 🪙</span><span class="ll-cost">Watch Ad</span></button>
       </div>
     </main>
 
@@ -316,77 +214,37 @@
         <div id="result-trophy" class="trophy-icon">🏆</div>
         <h2 id="result-title">Round Complete!</h2>
         <p id="result-subtitle" class="subtext">Global Quiz &amp; Earn</p>
-
         <div class="result-stats-grid">
-          <div class="res-box">
-            <span id="res-score" class="res-val">5/5</span>
-            <span class="res-lbl">Score</span>
-          </div>
-          <div class="res-box">
-            <span id="res-accuracy" class="res-val">100%</span>
-            <span class="res-lbl">Accuracy</span>
-          </div>
-          <div class="res-box">
-            <span id="res-xp" class="res-val">+100</span>
-            <span class="res-lbl">XP Earned</span>
-          </div>
-          <div class="res-box">
-            <span id="res-coins" class="res-val">+5</span>
-            <span class="res-lbl">Coins</span>
-          </div>
+          <div class="res-box"><span id="res-score" class="res-val">5/5</span><span class="res-lbl">Score</span></div>
+          <div class="res-box"><span id="res-accuracy" class="res-val">100%</span><span class="res-lbl">Accuracy</span></div>
+          <div class="res-box"><span id="res-xp" class="res-val">+100</span><span class="res-lbl">XP Earned</span></div>
+          <div class="res-box"><span id="res-coins" class="res-val">+5</span><span class="res-lbl">Coins</span></div>
         </div>
-
         <div class="result-actions">
-          <button id="btn-double-reward" class="btn-gold" onclick="App.doubleSessionReward()">
-            🎬 Watch Ad to 2x Coins
-          </button>
-          <button class="btn-primary" onclick="App.playAgain()">
-            🔒 Watch Ad for Next 10 Qs
-          </button>
-          <button class="btn-share" onclick="App.switchTab('box')">
-            🎁 Open Mystery Box (50 🪙)
-          </button>
-          <button class="btn-secondary" onclick="App.goHome()">
-            Back to All Categories
-          </button>
+          <button id="btn-double-reward" class="btn-gold" onclick="App.doubleSessionReward()">🎬 Watch Ad to 2x Coins</button>
+          <button class="btn-primary" onclick="App.playAgain()">🔒 Watch Ad for Next 10 Qs</button>
+          <button class="btn-share" onclick="App.switchTab('box')">🎁 Open Mystery Box (50 🪙)</button>
+          <button class="btn-secondary" onclick="App.goHome()">Back to All Categories</button>
         </div>
       </div>
     </main>
 
-    <!-- LOADING OVERLAY -->
     <div id="loading-overlay" class="overlay hidden">
-      <div class="loader-box">
-        <div class="spinner"></div>
-        <h3 id="loading-title">Loading Vault...</h3>
-        <p id="loading-subtitle">Please wait</p>
-      </div>
+      <div class="loader-box"><div class="spinner"></div><h3 id="loading-title">Loading...</h3><p id="loading-subtitle">Please wait</p></div>
     </div>
-
     <div id="toast-msg" class="toast hidden"></div>
 
-    <!-- Bottom Navigation Bar -->
     <nav id="bottom-nav" class="bottom-nav">
-      <button id="nav-home" class="nav-item active" onclick="App.switchTab('home')">
-        <span>🏠</span>
-        <small>Arena</small>
-      </button>
-      <button id="nav-box" class="nav-item" onclick="App.switchTab('box')">
-        <span>🎁</span>
-        <small>Mystery Box</small>
-      </button>
-      <button id="nav-ranks" class="nav-item" onclick="App.switchTab('ranks')">
-        <span>🏆</span>
-        <small>Top Earners</small>
-      </button>
+      <button id="nav-home" class="nav-item active" onclick="App.switchTab('home')"><span>🏠</span><small>Arena</small></button>
+      <button id="nav-box" class="nav-item" onclick="App.switchTab('box')"><span>🎁</span><small>Mystery Box</small></button>
+      <button id="nav-ranks" class="nav-item" onclick="App.switchTab('ranks')"><span>🏆</span><small>Top Earners</small></button>
     </nav>
-
-    <!-- Bottom Native AdMob Banner Safe Spacer -->
-    <div id="ad-banner-placeholder" class="ad-banner-slot">
-      <span>Global Quiz &amp; Earn</span>
-    </div>
+    <div id="ad-banner-placeholder" class="ad-banner-slot"><span>Global Quiz &amp; Earn</span></div>
   </div>
 
+  <script src="config.js"></script>
+  <script src="ads.js"></script>
   <script src="app.js"></script>
+  <script src="vault.js"></script>
 </body>
-</html>
-<!-- === END OF INDEX.HTML === -->
+            </html>
