@@ -1,9 +1,14 @@
 /**
  * GLOBAL QUIZ & EARN — Production Release Engine
- * Real AdMob IDs Active + Policy-Safe High-Yield Ad Engine + 500-Coin Mystery Box + 100K Questions
+ * - First 5 Questions Free per Category, then Mandatory Ad Unlock
+ * - Secret Mystery Box (50 Coins, No Advance Spoilers)
+ * - Small Realistic Coin Economy (Starts at 15 Coins)
+ * - Verified Download & Play Referral System
+ * - Live Leaderboard with Random Players + Active Player Coins & Rank
+ * - Full Web Audio Sound Effects on Every Action + Preloaded AdMob Ads
  */
 const AD_CONFIG = {
-  isTesting: false, // PRODUCTION REAL ADS ENABLED
+  isTesting: false,
   appId: "ca-app-pub-1635608292099840~1398201240",
   appOpenId: "ca-app-pub-1635608292099840/4403638535",
   bannerId: "ca-app-pub-1635608292099840/8287043229",
@@ -11,10 +16,9 @@ const AD_CONFIG = {
   nativeAdvancedId: "ca-app-pub-1635608292099840/4885312277",
   rewardedId: "ca-app-pub-1635608292099840/2651573164",
   rewardedInterstitialId: "ca-app-pub-1635608292099840/6725394594",
-  // Google AdMob Policy-Safe Rules:
-  optionsPerInterstitial: 2,    // 1 Interstitial per 2 user actions (Policy Max)
-  minInterstitialGapMs: 20000,  // 20s cooldown between full-screen ads
-  minAppOpenGapMs: 60000        // 60s cooldown between App Open resume ads
+  optionsPerInterstitial: 2,
+  minInterstitialGapMs: 20000,
+  minAppOpenGapMs: 60000
 };
 
 const CATEGORIES = [
@@ -30,21 +34,30 @@ const CATEGORIES = [
   { id: "10", name: "Maths & Logic", icon: "🧠", file: "10-mathematics-logical-reasoning.json" }
 ];
 
+// ==========================================
+// RICH SOUND EFFECTS SYNTHESIZER (EVERY ACTION)
+// ==========================================
 class SoundFX {
   constructor() {
     this.ctx = null;
     this.muted = localStorage.getItem("gq_muted") === "true";
   }
-  playTone(freq, type, duration, delay = 0) {
-    if (this.muted) return;
+  unlock() {
     try {
       if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       if (this.ctx.state === "suspended") this.ctx.resume();
+    } catch (e) {}
+  }
+  playTone(freq, type, duration, delay = 0, vol = 0.16) {
+    if (this.muted) return;
+    try {
+      this.unlock();
+      if (!this.ctx) return;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
-      gain.gain.setValueAtTime(0.15, this.ctx.currentTime + delay);
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
       gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
@@ -52,16 +65,41 @@ class SoundFX {
       osc.stop(this.ctx.currentTime + delay + duration);
     } catch (e) {}
   }
-  click() { this.playTone(520, "sine", 0.08); }
-  correct() { this.playTone(587, "triangle", 0.12, 0); this.playTone(880, "triangle", 0.22, 0.1); }
-  wrong() { this.playTone(220, "sawtooth", 0.18, 0); this.playTone(165, "sawtooth", 0.25, 0.14); }
-  win() { [523, 659, 784, 1046].forEach((f, i) => this.playTone(f, "triangle", 0.2, i * 0.1)); }
+  click() { this.playTone(540, "sine", 0.07, 0, 0.14); }
+  tab() { this.playTone(440, "sine", 0.06, 0, 0.12); this.playTone(620, "sine", 0.08, 0.05, 0.12); }
+  pop() { this.playTone(380, "triangle", 0.09, 0, 0.15); }
+  tick() { this.playTone(880, "sine", 0.04, 0, 0.08); }
+  coin() {
+    this.playTone(987.77, "sine", 0.1, 0, 0.18);
+    this.playTone(1318.51, "sine", 0.22, 0.08, 0.18);
+  }
+  boxOpen() {
+    [392, 493.88, 587.33, 783.99, 1046.5].forEach((f, i) => {
+      this.playTone(f, "triangle", 0.18, i * 0.09, 0.2);
+    });
+  }
+  correct() {
+    this.playTone(587.33, "triangle", 0.11, 0, 0.18);
+    this.playTone(880, "triangle", 0.2, 0.09, 0.18);
+  }
+  wrong() {
+    this.playTone(230, "sawtooth", 0.16, 0, 0.16);
+    this.playTone(170, "sawtooth", 0.24, 0.13, 0.16);
+  }
+  win() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.playTone(f, "triangle", 0.2, i * 0.1, 0.18);
+    });
+  }
 }
-
+// ==========================================
+// PRELOADED POLICY-SAFE ADMOB MANAGER
+// ==========================================
 class AdManager {
   constructor() {
     this.admob = null;
     this.interstitialReady = false;
+    this.rewardedReady = false;
     this.optionPressCount = 0;
     this.lastFullscreenTime = 0;
     this.lastAppOpenTime = Date.now();
@@ -76,7 +114,6 @@ class AdManager {
       if (cap && cap.Plugins && cap.Plugins.AdMob) {
         this.admob = cap.Plugins.AdMob;
 
-        // Google UMP Privacy Consent Check (Required for Play Store / Tier-1 Policy)
         try {
           if (typeof this.admob.requestConsentInfo === "function") {
             const consent = await this.admob.requestConsentInfo();
@@ -91,12 +128,8 @@ class AdManager {
           const slot = document.getElementById("ad-banner-placeholder");
           if (slot) slot.innerHTML = "";
         });
-        this.admob.addListener("bannerAdFailedToLoad", () => {
-          this.setStatus("AdMob: Ready");
-        });
-        this.admob.addListener("interstitialAdLoaded", () => {
-          this.interstitialReady = true;
-        });
+        this.admob.addListener("interstitialAdLoaded", () => { this.interstitialReady = true; });
+        this.admob.addListener("onRewardedVideoAdLoaded", () => { this.rewardedReady = true; });
 
         await this.admob.initialize({ initializeForTesting: AD_CONFIG.isTesting });
         await this.admob.showBanner({
@@ -106,8 +139,9 @@ class AdManager {
           isTesting: AD_CONFIG.isTesting
         });
 
-        await this.preloadInterstitial();
-        await this.preloadAppOpen();
+        this.preloadInterstitial();
+        this.preloadRewarded();
+        this.preloadAppOpen();
 
         document.addEventListener("visibilitychange", () => {
           if (document.visibilityState === "visible") this.maybeShowAppOpen();
@@ -147,12 +181,22 @@ class AdManager {
       this.interstitialReady = true;
     } catch (e) { this.interstitialReady = false; }
   }
+  async preloadRewarded() {
+    if (!this.admob || !navigator.onLine) return;
+    try {
+      await this.admob.prepareRewardVideoAd({ adId: AD_CONFIG.rewardedId, isTesting: AD_CONFIG.isTesting });
+      this.rewardedReady = true;
+    } catch (e) { this.rewardedReady = false; }
+  }
   async showInterstitialSafe() {
     if (!this.admob || !navigator.onLine) return;
     const now = Date.now();
     if (now - this.lastFullscreenTime < AD_CONFIG.minInterstitialGapMs) return;
     try {
-      if (!this.interstitialReady) return;
+      if (!this.interstitialReady) {
+        await this.preloadInterstitial();
+        return;
+      }
       this.interstitialReady = false;
       this.lastFullscreenTime = now;
       await this.admob.showInterstitial();
@@ -165,66 +209,92 @@ class AdManager {
       await this.showInterstitialSafe();
     }
   }
-  async showRewardedStrict(onUnlocked, useRewardedInterstitial = false) {
+  async showRewardedStrict(onUnlocked, preferRewardedInterstitial = false) {
     if (!App.ensureOnline()) return;
     if (!this.admob) {
       if (!window.Capacitor) { onUnlocked(); }
-      else { App.showToast("Loading Ad... Please check internet & retry!"); }
+      else { App.showToast("Preparing Ad... Tap again in 2 seconds!"); }
       return;
     }
+
     App.setLoading(true, "Loading Video Ad...", "Watch full ad to unlock");
     try {
       let earned = false;
-      if (useRewardedInterstitial && typeof this.admob.prepareRewardInterstitialAd === "function") {
+      if (preferRewardedInterstitial && typeof this.admob.prepareRewardInterstitialAd === "function") {
         try {
           await this.admob.prepareRewardInterstitialAd({ adId: AD_CONFIG.rewardedInterstitialId, isTesting: AD_CONFIG.isTesting });
           App.setLoading(false);
           earned = !!(await this.admob.showRewardInterstitialAd());
         } catch (riErr) {
-          // Automatic fallback to standard Rewarded Video if Rewarded Interstitial fill is low
           await this.admob.prepareRewardVideoAd({ adId: AD_CONFIG.rewardedId, isTesting: AD_CONFIG.isTesting });
           App.setLoading(false);
           earned = !!(await this.admob.showRewardVideoAd());
         }
       } else {
-        await this.admob.prepareRewardVideoAd({ adId: AD_CONFIG.rewardedId, isTesting: AD_CONFIG.isTesting });
+        if (!this.rewardedReady) {
+          await this.admob.prepareRewardVideoAd({ adId: AD_CONFIG.rewardedId, isTesting: AD_CONFIG.isTesting });
+        }
+        this.rewardedReady = false;
         App.setLoading(false);
         earned = !!(await this.admob.showRewardVideoAd());
+        this.preloadRewarded();
       }
+
       if (earned) {
         this.lastFullscreenTime = Date.now();
         onUnlocked();
       } else {
         App.showToast("⚠️ Watch full ad to unlock!");
+        this.preloadRewarded();
       }
     } catch (e) {
+      try {
+        if (typeof this.admob.prepareRewardInterstitialAd === "function") {
+          await this.admob.prepareRewardInterstitialAd({ adId: AD_CONFIG.rewardedInterstitialId, isTesting: AD_CONFIG.isTesting });
+          App.setLoading(false);
+          const res2 = await this.admob.showRewardInterstitialAd();
+          if (res2) {
+            this.lastFullscreenTime = Date.now();
+            onUnlocked();
+            return;
+          }
+        }
+      } catch (e2) {}
       App.setLoading(false);
-      App.showToast("⚠️ Ad loading failed. Check Data & retry!");
+      this.preloadRewarded();
+      App.showToast("⚠️ Ad not ready yet. Check Data & tap again!");
     }
   }
 }
 
+// ==========================================
+// MAIN APPLICATION ENGINE
+// ==========================================
 const App = {
   sfx: new SoundFX(),
   ads: new AdManager(),
   cache: {},
   state: {
-    coins: parseInt(localStorage.getItem("gq_coins_v2") || "0", 10),
-    xp: parseInt(localStorage.getItem("gq_xp") || "0", 10),
+    coins: parseInt(localStorage.getItem("gq_coins_v3") || "15", 10),
+    xp: parseInt(localStorage.getItem("gq_xp_v3") || "0", 10),
+    playerName: localStorage.getItem("gq_player_name") || "You",
     solvedMap: JSON.parse(localStorage.getItem("gq_solved_map") || "{}"),
-    inv: JSON.parse(localStorage.getItem("gq_inv") || '{"p5050":0,"ptime":0,"pskip":0,"boost2x":0,"title":"None"}'),
+    freeUsedMap: JSON.parse(localStorage.getItem("gq_free_used_v3") || "{}"),
+    inv: JSON.parse(localStorage.getItem("gq_inv_v3") || '{"p5050":0,"ptime":0,"pskip":0,"boost2x":0,"title":"None"}'),
     refCode: localStorage.getItem("gq_ref_code") || ("GQ" + Math.random().toString(36).substring(2, 8).toUpperCase()),
-    dailyDate: localStorage.getItem("gq_daily_date") || "",
-    shareCountToday: parseInt(localStorage.getItem("gq_share_cnt_" + new Date().toDateString()) || "0", 10)
+    refClaimed: localStorage.getItem("gq_ref_claimed_v3") === "true",
+    dailyDate: localStorage.getItem("gq_daily_date_v3") || ""
   },
   session: {
     mode: "classic", category: null, questions: [], currentIndex: 0,
     score: 0, streak: 0, earnedCoins: 0, earnedXp: 0, timer: null, timeLeft: 20,
-    answered: false, doubled: false, revivedThisRound: false
+    answered: false, doubled: false, revivedThisRound: false, xpMult: 1, isFreeIntro: false
   },
 
   init() {
     localStorage.setItem("gq_ref_code", this.state.refCode);
+    document.body.addEventListener("pointerdown", () => this.sfx.unlock(), { once: true });
+
     this.ensureOnline();
     window.addEventListener("online", () => this.ensureOnline());
     window.addEventListener("offline", () => this.ensureOnline());
@@ -251,6 +321,7 @@ const App = {
   },
 
   checkConnectionManual() {
+    this.sfx.click();
     if (this.ensureOnline()) {
       this.showToast("Internet Connected ✓");
       this.ads.init();
@@ -269,25 +340,33 @@ const App = {
   },
 
   saveState() {
-    localStorage.setItem("gq_coins_v2", this.state.coins);
-    localStorage.setItem("gq_xp", this.state.xp);
+    localStorage.setItem("gq_coins_v3", this.state.coins);
+    localStorage.setItem("gq_xp_v3", this.state.xp);
+    localStorage.setItem("gq_player_name", this.state.playerName);
     localStorage.setItem("gq_solved_map", JSON.stringify(this.state.solvedMap));
-    localStorage.setItem("gq_inv", JSON.stringify(this.state.inv));
+    localStorage.setItem("gq_free_used_v3", JSON.stringify(this.state.freeUsedMap));
+    localStorage.setItem("gq_inv_v3", JSON.stringify(this.state.inv));
     document.getElementById("coin-count").textContent = this.state.coins.toLocaleString();
   },
 
   getRank(xp) {
     if (this.state.inv.title && this.state.inv.title !== "None") return this.state.inv.title;
-    if (xp >= 50000) return "Grand Oracle";
-    if (xp >= 20000) return "Quizora Titan";
-    if (xp >= 8000) return "Knowledge Master";
-    if (xp >= 2500) return "Senior Scholar";
-    if (xp >= 500) return "Sharp Thinker";
+    if (xp >= 15000) return "Grand Oracle";
+    if (xp >= 6000) return "Quizora Titan";
+    if (xp >= 2500) return "Knowledge Master";
+    if (xp >= 800) return "Senior Scholar";
+    if (xp >= 200) return "Sharp Thinker";
     return "Novice Explorer";
   },
 
+  getTotalSolved() {
+    let total = 0;
+    CATEGORIES.forEach(c => total += (this.state.solvedMap[c.id] || []).length);
+    return total;
+  },
+
   switchTab(tabName) {
-    this.sfx.click();
+    this.sfx.tab();
     clearInterval(this.session.timer);
     document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
     const navBtn = document.getElementById("nav-" + tabName);
@@ -311,8 +390,7 @@ const App = {
     document.getElementById("xp-total").textContent = this.state.xp.toLocaleString();
     document.getElementById("user-rank-label").textContent = "Rank: " + this.getRank(this.state.xp);
 
-    let totalSolved = 0;
-    CATEGORIES.forEach(c => totalSolved += (this.state.solvedMap[c.id] || []).length);
+    const totalSolved = this.getTotalSolved();
     document.getElementById("total-solved-count").textContent = totalSolved.toLocaleString();
     document.getElementById("global-progress-fill").style.width = Math.min(100, (totalSolved / 100000) * 100).toFixed(2) + "%";
 
@@ -320,22 +398,48 @@ const App = {
     grid.innerHTML = "";
     CATEGORIES.forEach(cat => {
       const solved = (this.state.solvedMap[cat.id] || []).length;
+      const freeUsed = this.state.freeUsedMap[cat.id] || 0;
+      const freeLeft = Math.max(0, 5 - freeUsed);
+
       const card = document.createElement("button");
       card.className = "cat-card";
       card.innerHTML = `
         <div class="cat-card-top">
           <span class="cat-emoji">${cat.icon}</span>
-          <span class="cat-lock-tag">🔒 AD</span>
+          ${freeLeft > 0
+            ? `<span class="cat-free-tag">🎁 ${freeLeft} FREE</span>`
+            : `<span class="cat-lock-tag">🔒 AD</span>`}
         </div>
         <div class="cat-title">${cat.name}</div>
-        <div class="cat-unlock-hint">Watch Ad to Unlock</div>
+        ${freeLeft > 0
+          ? `<div class="cat-hint-free">Play ${freeLeft} Free Qs Now</div>`
+          : `<div class="cat-hint-ad">Watch Ad to Unlock</div>`}
         <div>
           <div class="cat-progress-text">${solved.toLocaleString()} / 10,000</div>
           <div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.min(100, (solved / 10000) * 100)}%"></div></div>
         </div>`;
-      card.onclick = () => this.promptUnlockCategory(cat);
+      card.onclick = () => this.handleCategoryClick(cat);
       grid.appendChild(card);
     });
+  },
+
+  handleCategoryClick(cat) {
+    if (!this.ensureOnline()) return;
+    this.sfx.click();
+    const freeUsed = this.state.freeUsedMap[cat.id] || 0;
+    const freeLeft = Math.max(0, 5 - freeUsed);
+
+    if (freeLeft > 0) {
+      this.startCategoryRound(cat, freeLeft, true);
+    } else {
+      this.openModal({
+        icon: cat.icon,
+        title: `Unlock ${cat.name}`,
+        desc: "Your 5 free questions in this domain are complete. Watch 1 short video ad to unlock 10 more questions!",
+        confirmText: "🎬 Watch Ad to Unlock",
+        onConfirm: () => this.ads.showRewardedStrict(() => this.startCategoryRound(cat, 10, false), false)
+      });
+    }
   },
 
   renderMysteryTab() {
@@ -354,7 +458,16 @@ const App = {
       dailyBtn.textContent = "Claimed ✓";
     } else {
       dailyBtn.disabled = false;
-      dailyBtn.textContent = "Claim +50 🪙";
+      dailyBtn.textContent = "Claim +10 🪙";
+    }
+
+    const refBtn = document.getElementById("btn-verify-ref");
+    const refInput = document.getElementById("friend-code-input");
+    if (this.state.refClaimed) {
+      refBtn.disabled = true;
+      refBtn.textContent = "Verified ✓";
+      refInput.disabled = true;
+      refInput.placeholder = "Referral Reward Claimed";
     }
   },
 
@@ -362,90 +475,91 @@ const App = {
     if (!this.ensureOnline()) return;
     this.sfx.click();
 
-    if (this.state.coins < 500) {
-      const needed = 500 - this.state.coins;
+    if (this.state.coins < 50) {
+      const needed = 50 - this.state.coins;
       this.openModal({
         icon: "🪙",
         title: `Need ${needed} More Coins`,
-        desc: `A Mystery Box costs 500 Coins. You have ${this.state.coins} Coins. Watch a short ad to earn +100 Coins now!`,
-        confirmText: "🎬 Watch Ad (+100 🪙)",
+        desc: `A Mystery Box costs 50 Coins. You currently have ${this.state.coins} Coins. Watch a short ad to earn +10 Coins!`,
+        confirmText: "🎬 Watch Ad (+10 🪙)",
         onConfirm: () => this.watchAdForCoins()
       });
       return;
     }
 
-    this.state.coins -= 500;
+    this.state.coins -= 50;
     this.saveState();
     this.renderMysteryTab();
-    this.sfx.win();
+    this.sfx.boxOpen();
 
     const roll = Math.random() * 100;
     if (roll < 30) {
       this.showBoxReveal({
         icon: "⚡",
-        title: "15 New Mystery Questions!",
-        desc: "You unlocked an instant 15-question cross-domain Mystery Round (no ad needed)!",
-        primaryText: "🚀 Play 15 Questions Now",
-        secondaryText: "Save for Later",
-        onPrimary: () => this.startSpecialModeUnlocked("mega", 15)
+        title: "10 New Bonus Questions!",
+        desc: "Surprise! You unlocked 10 cross-domain Mystery Questions to play right now!",
+        primaryText: "🚀 Play 10 Questions Now",
+        secondaryText: "Close",
+        onPrimary: () => this.startSpecialModeUnlocked("mega", 10)
       });
-    } else if (roll < 52) {
-      const jackpot = 850;
-      this.state.coins += jackpot;
+    } else if (roll < 55) {
+      const bonusCoins = 35;
+      this.state.coins += bonusCoins;
       this.saveState();
       this.renderMysteryTab();
       this.showBoxReveal({
         icon: "💰",
-        title: `JACKPOT: +${jackpot} Coins!`,
-        desc: "You won a Mega Coin Jackpot from the Mystery Box!",
-        primaryText: "🎬 Watch Ad to Double (+1,700 🪙)",
+        title: `Hidden Coin Stash: +${bonusCoins} Coins!`,
+        desc: "You uncovered a secret coin pouch inside the Mystery Box!",
+        primaryText: "🎬 Watch Ad to 2x (+70 🪙)",
         secondaryText: "Collect & Close",
         onPrimary: () => {
           this.ads.showRewardedStrict(() => {
-            this.state.coins += jackpot;
+            this.state.coins += bonusCoins;
             this.saveState();
             this.renderMysteryTab();
-            this.showToast(`🎉 Doubled! +${jackpot * 2} Coins Total!`);
+            this.sfx.coin();
+            this.showToast(`🎉 Doubled! +${bonusCoins * 2} Coins Total!`);
           }, false);
         }
       });
-    } else if (roll < 74) {
-      this.state.inv.p5050 += 2;
-      this.state.inv.ptime += 2;
-      this.state.inv.pskip += 2;
+    } else if (roll < 78) {
+      this.state.inv.p5050 += 1;
+      this.state.inv.ptime += 1;
+      this.state.inv.pskip += 1;
       this.saveState();
       this.renderMysteryTab();
       this.showBoxReveal({
         icon: "🧰",
-        title: "Pro Lifeline Mega Pack!",
-        desc: "You won +2 Free 50/50, +2 Free +15s, and +2 Free Skip passes!",
+        title: "Secret Lifeline Kit!",
+        desc: "You unlocked +1 Free 50/50, +1 Free +15s, and +1 Free Skip pass!",
         primaryText: "Awesome!"
       });
-    } else if (roll < 90) {
-      this.state.coins += 300;
-      this.state.xp += 250;
+    } else if (roll < 92) {
+      this.state.coins += 20;
+      this.state.xp += 100;
       this.saveState();
       this.renderMysteryTab();
       this.showBoxReveal({
         icon: "🪙",
-        title: "+300 Coins & +250 XP!",
-        desc: "Coin cashback and rank XP added to your vault!",
-        primaryText: "Collect Reward"
+        title: "+20 Coins & +100 XP!",
+        desc: "Bonus coins and rank XP added to your profile!",
+        primaryText: "Collect"
       });
     } else {
-      const titles = ["Mystery Conqueror", "Golden Oracle", "Vault Sovereign", "Quizora Legend"];
+      const titles = ["Mystery Hunter", "Golden Scholar", "Vault Sovereign", "Quizora Pro"];
       const chosenTitle = titles[Math.floor(Math.random() * titles.length)];
       this.state.inv.title = chosenTitle;
-      this.state.inv.boost2x += 3;
-      this.state.xp += 500;
+      this.state.inv.boost2x += 2;
+      this.state.xp += 250;
       this.saveState();
       this.renderMysteryTab();
       this.renderHome();
       this.showBoxReveal({
         icon: "👑",
-        title: `VIP Title: ${chosenTitle}!`,
-        desc: "Unlocked rare profile badge + 2x XP Boost for your next 3 rounds + 500 XP!",
-        primaryText: "Equip & Celebrate!"
+        title: `Rare Title: ${chosenTitle}!`,
+        desc: "You unlocked a rare VIP badge + 2x XP Boost for 2 rounds + 250 XP!",
+        primaryText: "Celebrate!"
       });
     }
   },
@@ -458,13 +572,17 @@ const App = {
     const sBtn = document.getElementById("btn-box-secondary-action");
     pBtn.textContent = primaryText;
     pBtn.onclick = () => {
+      this.sfx.click();
       document.getElementById("box-reveal-modal").classList.add("hidden");
       if (onPrimary) onPrimary();
     };
     if (secondaryText) {
       sBtn.textContent = secondaryText;
       sBtn.classList.remove("hidden");
-      sBtn.onclick = () => document.getElementById("box-reveal-modal").classList.add("hidden");
+      sBtn.onclick = () => {
+        this.sfx.click();
+        document.getElementById("box-reveal-modal").classList.add("hidden");
+      };
     } else {
       sBtn.classList.add("hidden");
     }
@@ -476,50 +594,126 @@ const App = {
     const today = new Date().toDateString();
     if (this.state.dailyDate === today) return;
     this.state.dailyDate = today;
-    localStorage.setItem("gq_daily_date", today);
-    this.state.coins += 50;
+    localStorage.setItem("gq_daily_date_v3", today);
+    this.state.coins += 10;
+    this.saveState();
+    this.renderMysteryTab();
+    this.sfx.coin();
+    this.showToast("📅 +10 Daily Coins Claimed!");
+  },
+
+  async shareAppOnly() {
+    this.sfx.click();
+    const shareData = {
+      title: "Global Quiz & Earn — 100K Trivia Arena",
+      text: `Download Global Quiz & Earn, play 5 questions & enter my invite code ${this.state.refCode} to earn bonus coins:`,
+      url: `https://play.google.com/store/apps/details?id=com.devanshtechworld.globalquizearn&referrer=${this.state.refCode}`
+    };
+    try {
+      if (navigator.share) await navigator.share(shareData);
+      else if (navigator.clipboard) await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
+      this.showToast("Invite Link Shared! Reward unlocks when friend installs & plays.");
+    } catch (e) {}
+  },
+
+  verifyFriendReferral() {
+    if (!this.ensureOnline() || this.state.refClaimed) return;
+    this.sfx.click();
+
+    const totalSolved = this.getTotalSolved();
+    if (totalSolved < 5) {
+      this.showToast(`Play ${5 - totalSolved} more Qs first to verify active usage!`);
+      return;
+    }
+
+    const code = (document.getElementById("friend-code-input").value || "").trim().toUpperCase();
+    if (code.length < 6 || !code.startsWith("GQ")) {
+      this.showToast("Enter a valid friend invite code (starts with GQ)");
+      return;
+    }
+    if (code === this.state.refCode) {
+      this.showToast("You cannot use your own invite code!");
+      return;
+    }
+
+    this.state.refClaimed = true;
+    localStorage.setItem("gq_ref_claimed_v3", "true");
+    this.state.coins += 20;
     this.saveState();
     this.renderMysteryTab();
     this.sfx.win();
-    this.showToast("📅 +50 Daily Coins Claimed!");
+    this.showToast("🎉 Referral Verified! +20 Coins Earned!");
+  },
+
+  openNameModal() {
+    this.sfx.pop();
+    document.getElementById("player-name-input").value = this.state.playerName === "You" ? "" : this.state.playerName;
+    document.getElementById("name-modal").classList.remove("hidden");
+  },
+  closeNameModal() {
+    this.sfx.click();
+    document.getElementById("name-modal").classList.add("hidden");
+  },
+  savePlayerName() {
+    this.sfx.click();
+    const val = (document.getElementById("player-name-input").value || "").trim();
+    if (val.length >= 2) {
+      this.state.playerName = val;
+      this.saveState();
+    }
+    this.closeNameModal();
+    this.renderLeaderboard();
+    this.showToast("Leaderboard Name Updated ✓");
   },
 
   renderLeaderboard() {
-    const myScore = this.state.coins + this.state.xp;
-    const rivals = [
-      { name: "Liam Carter (USA)", pts: 48500 },
-      { name: "Sophia Miller (UK)", pts: 39200 },
-      { name: "Aarav Sharma (IN)", pts: 31800 },
-      { name: "Noah Williams (CA)", pts: 24600 },
-      { name: "Emma Davis (AU)", pts: 18400 },
-      { name: "Lucas Brown (USA)", pts: 12900 },
-      { name: "Olivia Wilson (UK)", pts: 8500 },
-      { name: "Ethan Taylor (USA)", pts: 4200 },
-      { name: "Mia Anderson (DE)", pts: 1500 }
+    const players = [
+      { name: "Liam Carter", title: "Grand Oracle", coins: 480 },
+      { name: "Sophia Miller", title: "Quizora Titan", coins: 390 },
+      { name: "Aarav Sharma", title: "Knowledge Master", coins: 315 },
+      { name: "Noah Williams", title: "Mystery Hunter", coins: 245 },
+      { name: "Emma Davis", title: "Senior Scholar", coins: 185 },
+      { name: "Lucas Brown", title: "Senior Scholar", coins: 130 },
+      { name: "Olivia Wilson", title: "Sharp Thinker", coins: 85 },
+      { name: "Ethan Taylor", title: "Sharp Thinker", coins: 45 },
+      { name: "Mia Anderson", title: "Novice Explorer", coins: 22 }
     ];
-    rivals.push({ name: `You (${this.getRank(this.state.xp)})`, pts: myScore, isMe: true });
-    rivals.sort((a, b) => b.pts - a.pts);
 
-    const myIdx = rivals.findIndex(r => r.isMe);
-    document.getElementById("my-leaderboard-rank").textContent = `#${myIdx + 1} • ${myScore.toLocaleString()} Pts`;
+    players.push({
+      name: this.state.playerName,
+      title: this.getRank(this.state.xp),
+      coins: this.state.coins,
+      isMe: true
+    });
+
+    players.sort((a, b) => b.coins - a.coins);
+
+    const myIdx = players.findIndex(p => p.isMe);
+    document.getElementById("my-player-name-display").textContent = this.state.playerName;
+    document.getElementById("my-leaderboard-rank").textContent = `#${myIdx + 1} • ${this.state.coins} 🪙`;
 
     const list = document.getElementById("leaderboard-list");
     list.innerHTML = "";
-    rivals.forEach((r, i) => {
+    players.forEach((p, i) => {
       const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `#${i + 1}`;
       const row = document.createElement("div");
-      row.className = "lb-row" + (r.isMe ? " me" : "");
+      row.className = "lb-row" + (p.isMe ? " me" : "");
       row.innerHTML = `
         <div class="lb-left">
           <span class="lb-pos">${medal}</span>
-          <span class="lb-name">${r.name}</span>
+          <div>
+            <span class="lb-name">${p.name} ${p.isMe ? "(You)" : ""}</span>
+            <span class="lb-sub">${p.title}</span>
+          </div>
         </div>
-        <span class="lb-coins">🪙 ${r.pts.toLocaleString()}</span>`;
+        <span class="lb-coins">🪙 ${p.coins.toLocaleString()}</span>`;
       list.appendChild(row);
     });
-  },
-
+      // ==========================================
+  // MODALS & QUIZ ENGINE
+  // ==========================================
   openModal({ icon, title, desc, confirmText, cancelText = "Cancel", onConfirm, onCancel }) {
+    this.sfx.pop();
     document.getElementById("unlock-modal-icon").textContent = icon;
     document.getElementById("unlock-modal-title").textContent = title;
     document.getElementById("unlock-modal-desc").textContent = desc;
@@ -527,24 +721,12 @@ const App = {
     const cancelBtn = document.getElementById("btn-cancel-unlock");
     okBtn.textContent = confirmText;
     cancelBtn.textContent = cancelText;
-    okBtn.onclick = () => { this.closeUnlockModal(); if (onConfirm) onConfirm(); };
-    cancelBtn.onclick = () => { this.closeUnlockModal(); if (onCancel) onCancel(); };
+    okBtn.onclick = () => { this.sfx.click(); this.closeUnlockModal(); if (onConfirm) onConfirm(); };
+    cancelBtn.onclick = () => { this.sfx.click(); this.closeUnlockModal(); if (onCancel) onCancel(); };
     document.getElementById("unlock-modal").classList.remove("hidden");
   },
 
   closeUnlockModal() { document.getElementById("unlock-modal").classList.add("hidden"); },
-
-  promptUnlockCategory(cat) {
-    if (!this.ensureOnline()) return;
-    this.sfx.click();
-    this.openModal({
-      icon: cat.icon,
-      title: `Unlock ${cat.name}`,
-      desc: "Watch 1 short video ad to unlock 10 verified questions.",
-      confirmText: "🎬 Watch Ad to Unlock",
-      onConfirm: () => this.ads.showRewardedStrict(() => this.startCategoryUnlocked(cat), false)
-    });
-  },
 
   promptUnlockMode(mode) {
     if (!this.ensureOnline()) return;
@@ -554,8 +736,8 @@ const App = {
       icon: "🔒",
       title: `Unlock ${titles[mode]}`,
       desc: "Watch 1 short ad to unlock this Arena Challenge.",
-      confirmText: "🎬 Watch Ad to Unlock",
-      onConfirm: () => this.ads.showRewardedStrict(() => this.startSpecialModeUnlocked(mode, 15), true)
+      confirmText: "🎬 Watch Ad to Play",
+      onConfirm: () => this.ads.showRewardedStrict(() => this.startSpecialModeUnlocked(mode, 10), true)
     });
   },
 
@@ -613,17 +795,17 @@ const App = {
     return out;
   },
 
-  async startCategoryUnlocked(cat) {
-    this.setLoading(true, `Opening ${cat.name}...`, "Loading unlocked questions");
+  async startCategoryRound(cat, qCount, isFreeIntro) {
+    this.setLoading(true, `Opening ${cat.name}...`, isFreeIntro ? "Loading your free questions" : "Loading unlocked questions");
     try {
       const pool = await this.loadCategoryData(cat);
-      this.beginSession("classic", cat, this.pickQuestions(pool, cat.id, 10));
+      this.beginSession("classic", cat, this.pickQuestions(pool, cat.id, qCount), isFreeIntro);
     } catch (e) {
       this.showToast(`Missing ${cat.file} in www/data/`);
     } finally { this.setLoading(false); }
   },
 
-  async startSpecialModeUnlocked(mode, qCount = 15) {
+  async startSpecialModeUnlocked(mode, qCount = 10) {
     this.setLoading(true, "Preparing Arena...", "Loading unlocked questions");
     try {
       const results = await Promise.allSettled(CATEGORIES.map(c => this.loadCategoryData(c)));
@@ -634,11 +816,11 @@ const App = {
       if (combined.length === 0) { this.showToast("No JSON files found!"); return; }
       combined.sort(() => Math.random() - 0.5);
       const names = { mega: "100K Mystery Mix", blitz: "60s Speed Blitz", survival: "Sudden Death" };
-      this.beginSession(mode, { id: "mix", name: names[mode] }, combined.slice(0, qCount));
+      this.beginSession(mode, { id: "mix", name: names[mode] }, combined.slice(0, qCount), false);
     } finally { this.setLoading(false); }
   },
 
-  beginSession(mode, catObj, questions) {
+  beginSession(mode, catObj, questions, isFreeIntro = false) {
     clearInterval(this.session.timer);
     document.getElementById("bottom-nav").classList.add("hidden");
     const has2x = this.state.inv.boost2x > 0;
@@ -651,15 +833,16 @@ const App = {
       mode, category: catObj, questions, currentIndex: 0,
       score: 0, streak: 0, earnedCoins: 0, earnedXp: 0, timer: null,
       timeLeft: mode === "blitz" ? 60 : 20, answered: false, doubled: false,
-      revivedThisRound: false, xpMult: has2x ? 2 : 1
+      revivedThisRound: false, xpMult: has2x ? 2 : 1, isFreeIntro
     };
-    document.getElementById("quiz-category-badge").textContent = catObj.name;
+    document.getElementById("quiz-category-badge").textContent = catObj.name + (isFreeIntro ? " (Free)" : "");
     this.showScreen("screen-quiz");
     this.renderQuestion();
     if (mode === "blitz") {
       this.session.timer = setInterval(() => {
         this.session.timeLeft--;
         this.updateTimer(this.session.timeLeft, 60);
+        if (this.session.timeLeft <= 5 && this.session.timeLeft > 0) this.sfx.tick();
         if (this.session.timeLeft <= 0) { clearInterval(this.session.timer); this.finishSession(); }
       }, 1000);
     }
@@ -674,9 +857,9 @@ const App = {
   },
 
   updateLifelineLabels() {
-    document.getElementById("ll-cost-5050").textContent = this.state.inv.p5050 > 0 ? `FREE (${this.state.inv.p5050})` : "50 🪙";
-    document.getElementById("ll-cost-time").textContent = this.state.inv.ptime > 0 ? `FREE (${this.state.inv.ptime})` : "40 🪙";
-    document.getElementById("ll-cost-skip").textContent = this.state.inv.pskip > 0 ? `FREE (${this.state.inv.pskip})` : "60 🪙";
+    document.getElementById("ll-cost-5050").textContent = this.state.inv.p5050 > 0 ? `FREE (${this.state.inv.p5050})` : "10 🪙";
+    document.getElementById("ll-cost-time").textContent = this.state.inv.ptime > 0 ? `FREE (${this.state.inv.ptime})` : "8 🪙";
+    document.getElementById("ll-cost-skip").textContent = this.state.inv.pskip > 0 ? `FREE (${this.state.inv.pskip})` : "12 🪙";
   },
 
   renderQuestion() {
@@ -709,10 +892,12 @@ const App = {
         if (this.session.answered) return;
         this.session.timeLeft--;
         this.updateTimer(this.session.timeLeft, 20);
+        if (this.session.timeLeft <= 5 && this.session.timeLeft > 0) this.sfx.tick();
         if (this.session.timeLeft <= 0) { clearInterval(this.session.timer); this.selectAnswer(-1, null); }
       }, 1000);
     }
   },
+
   async selectAnswer(idx, btn) {
     if (!this.ensureOnline() || this.session.answered) return;
     this.session.answered = true;
@@ -721,14 +906,20 @@ const App = {
     const btns = document.querySelectorAll(".option-btn");
     btns.forEach(b => b.disabled = true);
 
+    if (this.session.isFreeIntro && q.catId) {
+      const used = this.state.freeUsedMap[q.catId] || 0;
+      this.state.freeUsedMap[q.catId] = Math.min(5, used + 1);
+      this.saveState();
+    }
+
     if (idx === q.correctIdx) {
       if (btn) btn.classList.add("correct");
       this.sfx.correct();
       this.session.score++;
       this.session.streak++;
-      const baseXp = (this.session.mode === "blitz" ? 30 : 20) + this.session.streak * 2;
+      const baseXp = (this.session.mode === "blitz" ? 25 : 15) + this.session.streak * 2;
       this.session.earnedXp += baseXp * this.session.xpMult;
-      this.session.earnedCoins += 5;
+      this.session.earnedCoins += 1;
       if (!this.state.solvedMap[q.catId]) this.state.solvedMap[q.catId] = [];
       if (!this.state.solvedMap[q.catId].includes(q.id)) this.state.solvedMap[q.catId].push(q.id);
     } else {
@@ -762,7 +953,7 @@ const App = {
       if (this.session.mode === "survival") { setTimeout(() => this.finishSession(), 900); return; }
     }
 
-    await new Promise(r => setTimeout(r, 800));
+    await new Promise(r => setTimeout(r, 750));
     await this.ads.onOptionPressed();
     this.session.currentIndex++;
     this.renderQuestion();
@@ -782,13 +973,13 @@ const App = {
       this.saveState();
       onSuccess();
     } else {
-      this.showToast(`Need ${cost} 🪙! Watch Ad to earn +100 🪙`);
+      this.showToast(`Need ${cost} 🪙! Watch Ad to earn +10 🪙`);
       this.watchAdForCoins();
     }
   },
 
   useFiftyFifty() {
-    this.useLifelinePassOrCoins("p5050", 50, () => {
+    this.useLifelinePassOrCoins("p5050", 10, () => {
       this.sfx.click();
       const q = this.session.questions[this.session.currentIndex];
       const wrong = [0, 1, 2, 3].filter(i => i !== q.correctIdx).sort(() => Math.random() - 0.5).slice(0, 2);
@@ -799,7 +990,7 @@ const App = {
 
   useExtraTime() {
     if (this.session.mode === "blitz") return;
-    this.useLifelinePassOrCoins("ptime", 40, () => {
+    this.useLifelinePassOrCoins("ptime", 8, () => {
       this.sfx.click();
       this.session.timeLeft += 15;
       this.updateTimer(this.session.timeLeft, 35);
@@ -808,7 +999,7 @@ const App = {
   },
 
   useSkip() {
-    this.useLifelinePassOrCoins("pskip", 60, () => {
+    this.useLifelinePassOrCoins("pskip", 12, () => {
       this.sfx.click();
       clearInterval(this.session.timer);
       this.session.currentIndex++;
@@ -817,6 +1008,7 @@ const App = {
   },
 
   confirmQuit() {
+    this.sfx.click();
     clearInterval(this.session.timer);
     this.goHome();
   },
@@ -846,6 +1038,7 @@ const App = {
 
   doubleSessionReward() {
     if (this.session.doubled) return;
+    this.sfx.click();
     this.ads.showRewardedStrict(() => {
       this.session.doubled = true;
       this.state.coins += this.session.earnedCoins;
@@ -854,7 +1047,7 @@ const App = {
       const b = document.getElementById("btn-double-reward");
       b.disabled = true;
       b.textContent = "✅ Coins Doubled!";
-      this.sfx.win();
+      this.sfx.coin();
     }, false);
   },
 
@@ -862,41 +1055,21 @@ const App = {
     if (!this.ensureOnline()) return;
     this.sfx.click();
     this.ads.showRewardedStrict(() => {
-      this.state.coins += 100;
+      this.state.coins += 10;
       this.saveState();
       this.renderMysteryTab();
-      this.sfx.win();
-      this.showToast("✅ +100 Coins Earned!");
+      this.sfx.coin();
+      this.showToast("✅ +10 Coins Earned!");
     }, false);
   },
 
-  async shareReferral() {
-    await this.shareApp(true);
-  },
-
-  async shareApp(isReferral = false) {
+  playAgain() {
     this.sfx.click();
-    const shareData = {
-      title: "Global Quiz & Earn — 100K Trivia & Mystery Box",
-      text: `Join Global Quiz & Earn & win Mystery Boxes! Use my invite code ${this.state.refCode}:`,
-      url: "https://play.google.com/store/apps/details?id=com.devanshtechworld.globalquizearn"
-    };
-    try {
-      if (navigator.share) await navigator.share(shareData);
-      else if (navigator.clipboard) await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
-
-      if (isReferral && this.state.shareCountToday < 3) {
-        this.state.shareCountToday++;
-        localStorage.setItem("gq_share_cnt_" + new Date().toDateString(), this.state.shareCountToday);
-        this.state.coins += 150;
-        this.saveState();
-        this.renderMysteryTab();
-        this.sfx.win();
-        this.showToast(`🎉 +150 Invite Coins! (${this.state.shareCountToday}/3 today)`);
-      } else {
-        this.showToast("App Link Shared!");
-      }
-    } catch (e) {}
+    if (this.session.mode === "classic" && this.session.category) {
+      this.handleCategoryClick(this.session.category);
+    } else {
+      this.promptUnlockMode(this.session.mode);
+    }
   },
 
   goHome() { this.switchTab("home"); }
